@@ -7,10 +7,10 @@ Sistem E-Learning SMK merupakan sistem pembelajaran berbasis web untuk mendukung
 
 | NIM | Nama | Peran |
 |---|---|---|
-| NIM 1 | Mia Mei Luviani | Analis kebutuhan |
-| NIM 2 | Muhamad Wildan Prakoso | Analis solusi & biaya |
-| NIM 3 | Amelia Surya Anisa| Perancang diagram |
-| 24161562037 | Irza Brian Prayoga | Penulis ADR / Koordinator |
+| 24161562020 | Mia Mei Luviani | Analis kebutuhan |
+| 24161562042 | Muhamad Wildan Prakoso | Analis solusi & biaya |
+| 24161562037 | Amelia Surya Anisa| Perancang diagram |
+| 24161562040 | Irza Brian Prayoga | Penulis ADR / Koordinator |
 
 ## Aplikasi Dasar
 
