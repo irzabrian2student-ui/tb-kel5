@@ -31,3 +31,24 @@ jobs:
 
       - name: Validate Docker Compose
         run: docker compose config
+
+      - name: Run application
+        run: docker compose up -d --build
+
+      - name: Test health endpoint
+        run: |
+          for i in {1..20}; do
+            if curl --fail http://localhost:8080/health; then
+              echo "Health endpoint berhasil!"
+              exit 0
+            fi
+            echo "Menunggu aplikasi siap..."
+            sleep 3
+          done
+          echo "Health endpoint gagal!"
+          docker compose logs
+          exit 1
+
+      - name: Stop application
+        if: always()
+        run: docker compose down
