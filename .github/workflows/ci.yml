@@ -10,8 +10,8 @@ on:
       - main
 
 jobs:
-  build-test-deploy:
-    name: build-test-deploy
+  build:
+    name: Build and Test
     runs-on: ubuntu-latest
 
     permissions:
