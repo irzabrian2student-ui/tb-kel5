@@ -40,3 +40,5 @@ Manifest Kubernetes tersedia di:
 - [Keputusan Arsitektur](docs/keputusan.md)
 - [Diagram Arsitektur](docs/arsitektur.md)
 - [Architecture Decision Records](docs/adr/)
+
+Tes deployment otomatis Blitz
