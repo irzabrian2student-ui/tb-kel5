@@ -45,3 +45,9 @@ jobs:
           docker tag "$IMAGE" "${IMAGE%:*}:production"
           docker push "$IMAGE"
           docker push "${IMAGE%:*}:production"
+
+      - name: Deploy to Railway
+        if: github.event_name == 'push'
+        run: npx -y @railway/cli@latest redeploy --service tb-kel5 --yes
+        env:
+          RAILWAY_TOKEN: ${{ secrets.RAILWAY_TOKEN }}
