@@ -1,0 +1,4 @@
+services:
+  app:
+    volumes:
+      - ./workers.conf:/etc/apache2/conf-enabled/workers.conf
