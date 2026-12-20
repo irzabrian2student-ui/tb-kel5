@@ -34,6 +34,7 @@ Tujuan perancangan arsitektur sistem E-Learning SMK adalah:
 6. Menjaga keamanan dan ketersediaan data pembelajaran, tugas, serta jawaban ujian.
 7. Menyediakan rancangan arsitektur yang dapat dikembangkan sesuai kebutuhan sekolah.
 
+
 ## 3. Dokumen Terkait
 
 Perancangan arsitektur ini mengacu pada dokumen kelompok berikut:
