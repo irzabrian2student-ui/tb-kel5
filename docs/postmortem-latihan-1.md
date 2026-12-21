@@ -14,11 +14,18 @@ Database tidak tersedia selama simulasi. Aplikasi mengalami error akibat kegagal
 
 | Waktu (WIB) | Kejadian |
 |---|---|
-| 21:39:21 | Database dihentikan |
-| 21:39:40 | Alert berubah menjadi Pending |
-| 21:40:10 | Alert berubah menjadi Firing |
-| 21:40:43 | Database dinyalakan kembali |
-| 21:41:50 | Alert kembali Normal |
+| 17:47:53 | Database dihentikan |
+| 17:48:30 | Alert berubah menjadi Pending |
+| 17:49:00 | Alert berubah menjadi Firing |
+| 17:49:00 | Severity ditetapkan SEV-2 sementara |
+| 17:52:21 | Database dinyalakan kembali |
+| 17:52:50 | Alert kembali Normal |
+
+**Durasi insiden:**
+- Waktu deteksi (hingga Pending): 37 detik.
+- Waktu hingga Firing: 1 menit 7 detik.
+- Durasi database tidak tersedia: 4 menit 28 detik.
+- Waktu hingga alert Normal: 4 menit 57 detik sejak gangguan dimulai.
 
 ## 4. Akar Penyebab dan Faktor Pendukung
 
