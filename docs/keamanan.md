@@ -119,3 +119,123 @@ Catatan: Kuadran merupakan prioritas awal berdasarkan perkiraan usaha dan dampak
 - Irza Brian Prayoga — konfigurasi CI dan pengujian pipeline.
 
 **Catatan akhir:** Rencana pada Tabel 11 merupakan penugasan perbaikan untuk P13, bukan bukti bahwa perbaikannya sudah selesai. Hasil akhir harus dibuktikan dengan scan ulang dan pengujian setelah perubahan.
+## 8. G.7 Pertanyaan dan Jawaban
+
+### 1. Dari T-01 dan D.2: Mengapa `.dockerignore` dan aturan bawaan Trivy sama-sama bisa memberi rasa aman yang keliru? Apa bedanya daftar larangan dan daftar izin?
+
+`.dockerignore` hanya mengecualikan file atau direktori tertentu dari Docker build context. Jika file sensitif tidak dicantumkan dalam `.dockerignore`, file tersebut masih dapat masuk ke build context dan berpotensi ikut tersalin ke image apabila instruksi Dockerfile mengizinkannya.
+
+Sementara itu, aturan bawaan Trivy hanya mendeteksi rahasia berdasarkan pola dan jenis secret yang dikenali. Password biasa atau format rahasia yang tidak sesuai pola deteksi dapat tidak terdeteksi. Oleh karena itu, hasil pemindaian tanpa temuan bukan jaminan bahwa seluruh rahasia sudah aman.
+
+Perbedaan kedua pendekatan tersebut:
+
+- **Deny list (daftar larangan):** semua file atau objek diperbolehkan secara default, kecuali yang secara khusus dilarang.
+- **Allow list (daftar izin):** hanya file atau objek yang secara eksplisit diizinkan yang boleh digunakan.
+
+Allow list umumnya lebih ketat karena membatasi penggunaan hanya pada objek yang telah disetujui. Keduanya tetap perlu dikombinasikan dengan pemeriksaan isi image dan secret scanning.
+
+### 2. F.5: Mengapa pipeline memakai `ignore-unfixed: true`? Apa risikonya bila CRITICAL tanpa perbaikan (T-03) dibiarkan, dan bagaimana kelompok memantaunya?
+
+Opsi `ignore-unfixed: true` digunakan agar hasil pemindaian pipeline lebih berfokus pada kerentanan yang sudah memiliki versi perbaikan. Dengan demikian, tim dapat memprioritaskan pembaruan yang dapat segera dilakukan.
+
+Namun, opsi tersebut tidak menghilangkan atau memperbaiki kerentanan yang belum memiliki patch. Kerentanan CRITICAL yang belum memiliki perbaikan tetap berisiko dimanfaatkan penyerang.
+
+Kelompok perlu melakukan pemantauan dengan cara:
+
+1. Mencatat seluruh CVE CRITICAL yang belum memiliki perbaikan.
+2. Memantau pembaruan database Trivy dan advisori keamanan resmi.
+3. Memeriksa ketersediaan versi paket atau base image yang sudah diperbaiki.
+4. Melakukan pemindaian ulang setelah image atau dependency diperbarui.
+5. Mempertimbangkan mitigasi sementara apabila patch belum tersedia.
+
+Dengan demikian, `ignore-unfixed: true` hanya mengatur penyaringan hasil pipeline, bukan berarti kerentanan tersebut sudah aman.
+
+### 3. B.4 vs F.3: Digest membuat base image tidak berubah; Dependabot mengusulkan perubahan. Mengapa keduanya perlu dipasang bersama?
+
+Digest digunakan untuk mengunci base image berdasarkan identitas konten yang spesifik. Dengan demikian, proses build menggunakan image yang sama dan hasil build lebih konsisten serta dapat direproduksi.
+
+Dependabot membantu mendeteksi dan mengusulkan pembaruan dependency atau image ketika tersedia versi baru, termasuk pembaruan yang berkaitan dengan keamanan.
+
+Keduanya saling melengkapi:
+
+- **Digest:** menjaga konsistensi dan mencegah perubahan image secara tidak terduga.
+- **Dependabot:** membantu memantau pembaruan dan mengusulkan perubahan versi.
+
+Dengan kombinasi keduanya, kelompok dapat mempertahankan kestabilan build sekaligus tetap memperoleh informasi pembaruan keamanan. Setiap usulan pembaruan perlu diperiksa dan diuji sebelum diterapkan.
+
+### 4. Konsep (slide 7): Anggota yang hanya memeriksa konfigurasi Render/Neon sebaiknya diberi peran apa? Di provider: Reader, ReadOnlyAccess, atau Viewer; mengapa ReadOnlyAccess AWS tetap bisa membaca isi bucket?
+
+Anggota yang hanya bertugas memeriksa konfigurasi Render atau Neon sebaiknya diberikan peran **Viewer** atau **Reader**, sesuai dengan sistem peran yang tersedia pada masing-masing provider.
+
+Peran tersebut bertujuan memberikan akses untuk melihat informasi yang diperlukan tanpa memberikan izin mengubah konfigurasi atau sumber daya.
+
+Pada AWS, kebijakan `ReadOnlyAccess` tidak selalu berarti pengguna hanya dapat melihat tampilan konfigurasi. Kebijakan tersebut dapat mencakup izin membaca objek S3, seperti `s3:GetObject`, bergantung pada cakupan izin yang diberikan. Akibatnya, pengguna berpotensi membaca isi bucket meskipun tidak memiliki izin untuk mengubah objek.
+
+Karena itu, hak akses harus diberikan berdasarkan prinsip **least privilege**, yaitu hanya memberikan izin minimum yang benar-benar diperlukan untuk menjalankan tugas.
+
+### 5. Konsep (slide 8): Sebutkan dua bukti Zero Trust di deployment kelompok (petunjuk: butir 12, 14, 16).
+
+Dua kontrol yang diharapkan sebagai bukti penerapan prinsip Zero Trust pada deployment kelompok adalah:
+
+1. **Koneksi database produksi menggunakan TLS.** Koneksi database harus menggunakan enkripsi, misalnya melalui parameter `sslmode=require`. Untuk verifikasi sertifikat dan identitas server yang lebih kuat, dapat digunakan `sslmode=verify-full` dengan konfigurasi sertifikat yang sesuai.
+2. **Password database produksi dikelola secara aman.** Password menggunakan nilai yang kuat dan disimpan sebagai environment variable atau secret pada platform deployment, bukan ditulis langsung di repository.
+
+MFA pada akun GitHub juga merupakan kontrol tambahan yang mendukung prinsip Zero Trust karena membantu memastikan identitas pengguna saat melakukan autentikasi.
+
+Namun, berdasarkan hasil pemeriksaan kelompok, MFA baru terkonfirmasi aktif pada akun yang diperiksa. Status MFA seluruh anggota serta konfigurasi database produksi masih perlu diverifikasi. Oleh karena itu, kontrol tersebut tidak boleh dinyatakan sudah diterapkan sepenuhnya tanpa bukti pemeriksaan.
+
+### 6. Konsep (slide 11): Bila bucket P6 memakai customer managed key (AWS-0132), apa yang terjadi saat objek dibaca, dan apa yang tercatat di audit log?
+
+Jika bucket S3 menggunakan customer managed key dari AWS KMS, proses pembacaan objek terenkripsi memerlukan izin untuk membaca objek dan menggunakan kunci untuk proses dekripsi.
+
+Secara umum, prosesnya adalah:
+
+1. Pengguna atau aplikasi meminta objek melalui operasi `GetObject` pada S3.
+2. AWS memeriksa izin akses terhadap objek dan izin penggunaan KMS.
+3. KMS memproses kebutuhan dekripsi menggunakan izin yang sesuai, seperti `kms:Decrypt`.
+4. Jika seluruh izin terpenuhi, objek dapat dibaca. Jika izin tidak mencukupi, akses akan ditolak.
+
+Aktivitas tersebut dapat tercatat pada audit log CloudTrail, antara lain:
+
+- **S3 `GetObject`:** mencatat aktivitas pembacaan objek apabila S3 data events telah diaktifkan untuk bucket terkait.
+- **KMS `Decrypt`:** mencatat aktivitas dekripsi melalui AWS KMS.
+
+Pencatatan harus dikonfigurasi dengan benar. Mengaktifkan CloudTrail secara umum saja tidak otomatis berarti seluruh aktivitas pembacaan objek S3 sudah tercatat sebagai data events.
+
+### 7. Konsep (slide 12, cek cepat slide 20 nomor 1): Rancang aturan agar database hanya menerima port 5432 dari security group aplikasi. Mana yang stateful, security group atau NACL?
+
+Aturan keamanan yang dirancang adalah:
+
+- **Inbound database:** mengizinkan TCP port `5432` hanya dari ID Security Group aplikasi.
+- Tidak menggunakan `0.0.0.0/0` sebagai sumber akses database.
+- Tidak membuka port PostgreSQL secara langsung ke internet.
+- Outbound diatur sesuai kebutuhan komunikasi aplikasi dan kebijakan keamanan.
+- Akses database hanya diberikan kepada sumber yang memang membutuhkan koneksi.
+
+Dengan aturan tersebut, database hanya menerima koneksi PostgreSQL dari sumber yang menggunakan Security Group aplikasi yang telah ditentukan.
+
+Perbedaan sifat kedua kontrol jaringan:
+
+- **Security Group bersifat stateful:** koneksi balasan otomatis diizinkan untuk koneksi yang sudah dibuat dan diizinkan.
+- **Network ACL (NACL) bersifat stateless:** aturan inbound dan outbound harus diatur secara terpisah, termasuk untuk lalu lintas balasan.
+
+Oleh karena itu, Security Group dapat digunakan untuk membatasi sumber koneksi database berdasarkan Security Group aplikasi.
+
+### 8. Konsep (slide 13): Petakan setiap temuan Tabel 7 ke risiko OWASP Top 10:2025 (A01–A10).
+
+Pemetaan temuan dilakukan berdasarkan karakteristik dan dampak masing-masing risiko. Tidak semua temuan infrastruktur harus dipaksakan masuk ke kategori OWASP apabila tidak memiliki hubungan langsung.
+
+| Temuan | Pemetaan OWASP Top 10:2025 | Alasan |
+|---|---|---|
+| T-01 – File internal atau sensitif dapat diakses | A01 – Broken Access Control | File yang seharusnya dibatasi dapat diakses tanpa kontrol akses yang memadai. |
+| T-02 – Header menampilkan versi Apache/PHP | A02 – Security Misconfiguration | Konfigurasi server membocorkan informasi versi yang tidak diperlukan pengguna. |
+| T-03 – CVE pada base image | A03 – Software Supply Chain Failures | Komponen pada image memiliki kerentanan keamanan yang dapat memengaruhi aplikasi. |
+| T-04 – Password tertulis pada konfigurasi | A02 – Security Misconfiguration | Informasi sensitif dikelola secara tidak aman dengan menuliskannya langsung pada file konfigurasi. |
+| T-05 – Container berjalan sebagai root dan securityContext belum lengkap | A02 – Security Misconfiguration | Konfigurasi keamanan container belum menerapkan pembatasan hak akses secara memadai. |
+| T-06 – GitHub Action menggunakan mutable tag | A03 – Software Supply Chain Failures | Dependency pipeline belum dikunci ke identitas kode yang tetap sehingga berisiko berubah tanpa pemeriksaan. |
+| Temuan Semgrep – securityContext Kubernetes belum lengkap | A02 – Security Misconfiguration | Pengaturan keamanan container belum menerapkan seluruh pembatasan yang diperlukan. |
+| AWS-0089 – Logging bucket belum aktif | A09 – Security Logging and Alerting Failures | Aktivitas pada bucket lebih sulit dipantau dan diaudit apabila logging yang diperlukan tidak diaktifkan. |
+| AWS-0090 – Versioning bucket belum aktif | Tidak ada pemetaan langsung | Versioning berkaitan dengan pemulihan objek dan perlindungan terhadap penghapusan atau perubahan data, bukan kegagalan kriptografi secara langsung. |
+| AWS-0132 – Customer-managed KMS key belum digunakan | Tidak ada pemetaan langsung tanpa bukti kegagalan enkripsi | Tidak menggunakan customer-managed key tidak otomatis berarti objek tidak terenkripsi. A04 relevan apabila ditemukan kegagalan atau kelemahan nyata pada perlindungan kriptografi dan pengelolaan kunci. |
+
+**Kesimpulan:** Pemetaan OWASP digunakan untuk membantu mengelompokkan risiko keamanan aplikasi dan infrastrukturnya. Temuan yang tidak memiliki hubungan langsung dengan kategori OWASP tetap dicatat sebagai risiko keamanan tersendiri dan tetap perlu ditangani berdasarkan tingkat dampaknya.
