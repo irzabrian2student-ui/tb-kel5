@@ -21,6 +21,14 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      # P12: Scan dependensi sebelum build
+      - name: Scan dependencies (Composer Audit)
+        run: |
+          docker run --rm \
+            -v "$PWD:/app" \
+            -w /app \
+            composer:2.10.3 audit --locked
+
       - name: Set up image name
         run: |
           echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:$(echo "$GITHUB_SHA" | cut -c1-7)" >> "$GITHUB_ENV"
@@ -33,6 +41,16 @@ jobs:
           docker compose up -d --wait
           curl --fail --retry 20 --retry-connrefused --retry-delay 3 http://localhost:8080/health
 
+      # P12: Scan image dengan Trivy sebelum push
+      - name: Scan image with Trivy
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: ${{ env.IMAGE }}
+          version: v0.76.0
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
       - name: Stop application
         if: always()
         run: docker compose down
@@ -44,3 +62,5 @@ jobs:
           docker tag "$IMAGE" "${IMAGE%:*}:production"
           docker push "$IMAGE"
           docker push "${IMAGE%:*}:production"
+
+
