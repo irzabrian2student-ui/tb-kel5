@@ -1,0 +1,27 @@
+# P12: Dependabot otomatis membuat PR bila ada versi aman yang baru
+version: 2
+
+updates:
+  # Memantau dependensi Composer
+  - package-ecosystem: "composer"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
+  # Memantau Docker base image pada Dockerfile
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
+
+  # Memantau versi GitHub Actions pada workflow
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+    cooldown:
+      default-days: 7
