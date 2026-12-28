@@ -17,6 +17,10 @@ Pemeriksaan menggunakan Trivy, Composer Audit, Semgrep, dan GitHub Security Log.
 
 Temuan digunakan sebagai dasar penentuan risiko, mitigasi, dan prioritas perbaikan untuk Modul P13. Beberapa hasil berasal dari konfigurasi simulasi sehingga tidak dapat dianggap sebagai kondisi infrastruktur cloud produksi.
 
+Modul F melengkapi proses keamanan melalui konfigurasi CI GitHub Actions yang mencakup Composer Audit, Docker Build, Health Check, dan Trivy Image Scan. Pemindaian Trivy pada pipeline dikonfigurasi untuk menghentikan job apabila ditemukan vulnerability CRITICAL, dengan opsi ignore-unfixed untuk temuan yang belum memiliki perbaikan.
+
+Dependabot juga dikonfigurasi untuk memeriksa pembaruan dependency Composer, Docker, dan GitHub Actions setiap minggu, dengan cooldown 7 hari. Konfigurasi tersebut mendukung pemeliharaan keamanan berkelanjutan, tetapi status keberhasilan pipeline dan aktivitas pembaruan Dependabot harus dibuktikan melalui hasil run dan riwayat repository.
+
 ## 2. Temuan Gabungan (Tabel 7)
 
 | ID | Gejala | Bukti | Penyebab dan Dampak | Tingkat |
@@ -26,6 +30,8 @@ Temuan digunakan sebagai dasar penentuan risiko, mitigasi, dan prioritas perbaik
 | T-03 | Kredensial latihan terdeteksi pada konfigurasi | D.3 – Trivy custom secret scan, 4 HIGH | Kredensial latihan tersimpan dalam file dan berisiko jika digunakan atau dipublikasikan pada produksi | Risiko diterima sementara untuk lab |
 | T-04 | Temuan static analysis pada source code | C.4 – Semgrep, 5 blocking findings | Pola kode yang perlu ditinjau dapat menimbulkan risiko keamanan atau kualitas | Perlu triase per temuan |
 | T-05 | Temuan Terraform dari konfigurasi simulasi | D.1 – Trivy config | Konfigurasi simulasi bucket dan database memiliki pengaturan yang berisiko | Simulasi, bukan infrastruktur aktual |
+| T-06 | Pemeriksaan keamanan otomatis dan pembaruan dependency telah dikonfigurasi | F – GitHub Actions CI dan Dependabot | CI menjalankan Composer Audit, build image, health check, dan Trivy scan. Dependabot memeriksa pembaruan dependency secara berkala | Perlu bukti run pipeline dan aktivitas Dependabot |
+
 
 Catatan:
 - Trivy D.3 menemukan 4 HIGH: 3 pola password/connection string latihan dan 1 false positive berupa URL contoh pada komentar index.php.
@@ -35,41 +41,47 @@ Catatan:
 
 ## 3. Temuan per Tingkat (Tabel 8)
 
-| Sumber | CRITICAL | HIGH | MEDIUM | LOW |
-|---|---:|---:|---:|---:|
-| Trivy image | 5 | 202 | 758 | 1.080 |
-| Trivy config D.1 simulasi | 0 | 7 | 4 | 2 |
-| Secret D.2–D.3 | Belum direkap | 4 | Belum direkap | Belum direkap |
-| Composer Audit | 0 advisory | 0 | 0 | 0 |
-| Semgrep C.4 | Belum direkap | 5 blocking findings | Belum direkap | Belum direkap |
+| Sumber pemeriksaan | CRITICAL | HIGH | MEDIUM | LOW | Temuan / Keterangan |
+|---|---:|---:|---:|---:|---|
+| Trivy image B.2 | 5 | 202 | 758 | 1.080 | 34 UNKNOWN; total 2.079 temuan |
+| Trivy config D.1 simulasi | 0 | 7 | 4 | 2 | Total 13 temuan |
+| Secret D.2–D.3 custom rules | 0 | 4 | 0 | 0 | 4 temuan HIGH, termasuk pola kredensial latihan dan false positive |
+| Composer Audit C | 0 | 0 | 0 | 0 | Tidak ditemukan security advisory |
+| PHPStan C | 0 | 0 | 0 | 0 | 0 error pada pemeriksaan sebelumnya; belum dijalankan ulang |
+| Semgrep C.4 | N/A | N/A | N/A | N/A | 5 temuan: 3 WARNING dan 2 INFO |
+| Checklist A | N/A | N/A | N/A | N/A | 4 lulus, 7 gagal, 9 belum diperiksa |
 
 Catatan:
 - Hasil Trivy image menggunakan image `tb-app:24161562042-pinned`.
-- Trivy image melaporkan total 2.079 vulnerability.
-- Hasil Terraform berasal dari konfigurasi simulasi.
-- Secret scan D.3 melaporkan 4 HIGH, terdiri dari pola kredensial latihan dan satu false positive.
-- Semgrep melaporkan 5 blocking findings. Temuan tersebut perlu ditinjau berdasarkan isi scan dan tidak otomatis setara dengan 5 vulnerability CRITICAL.
-- Composer Audit sebelumnya melaporkan tidak ada advisory.
+- Total 2.079 merupakan gabungan CRITICAL, HIGH, MEDIUM, LOW, dan UNKNOWN.
+- Hasil Terraform berasal dari konfigurasi simulasi, bukan infrastruktur produksi.
+- Secret scan menggunakan custom rules; temuan tidak otomatis berarti seluruh pola merupakan kredensial aktif.
+- Composer Audit tidak menemukan advisory.
+- Hasil PHPStan berasal dari pemeriksaan sebelumnya dan belum diverifikasi ulang.
+- Semgrep menghasilkan 3 WARNING dan 2 INFO. Severity Semgrep tidak disamakan dengan severity Trivy.
+- Checklist merupakan penilaian kepatuhan, bukan hasil vulnerability scan.
 
 ## 4. Skor Kepatuhan (G.3)
 
 Jumlah checklist Modul P12: 20 butir.
 
-Skor kepatuhan dihitung dengan rumus:
+Skor sementara dihitung dari butir yang telah dinyatakan lulus:
 
-Skor = jumlah butir lulus / 20 × 100%
+Skor sementara = 4 / 20 × 100% = 20%
 
 Target minimal 90%, yaitu 18 dari 20 butir lulus.
 
 | Keterangan | Hasil |
 |---|---|
 | Jumlah checklist | 20 |
-| Target minimal | 18 butir |
-| Jumlah lulus | Belum diverifikasi seluruhnya |
-| Skor aktual | Menunggu verifikasi |
-| Butir gagal | Menunggu verifikasi |
+| Target minimal | 18 butir (90%) |
+| Jumlah lulus | 4 |
+| Jumlah gagal | 7 |
+| Belum diperiksa | 9 |
+| Skor sementara | 20% |
+| Status | Belum memenuhi target; verifikasi 9 butir tersisa diperlukan |
 
-Skor final hanya ditetapkan setelah seluruh checklist diperiksa menggunakan bukti yang tersedia. Skor tidak ditentukan berdasarkan perkiraan.
+Catatan: Skor 20% merupakan skor sementara berdasarkan 4 butir yang sudah terkonfirmasi lulus, bukan nilai final setelah seluruh checklist diverifikasi.
 
 ## 5. Target vs Hasil Keamanan (Tabel 9)
 
@@ -79,20 +91,22 @@ Skor final hanya ditetapkan setelah seluruh checklist diperiksa menggunakan bukt
 | Vulnerability HIGH pada image | Ditriase dan dimitigasi | 202 | Perlu triase |
 | Vulnerability MEDIUM pada image | Ditriase sesuai risiko | 758 | Perlu triase |
 | Vulnerability LOW pada image | Dicatat dan dipantau | 1.080 | Perlu evaluasi |
-| Total vulnerability image | Diminimalkan | 2.079 | Perlu perbaikan |
-| Secret nyata dalam repository | 0 | 4 temuan aturan custom Trivy, termasuk kredensial latihan dan false positive | Perlu validasi |
-| Composer dependency advisory | 0 | Tidak ada advisory pada audit sebelumnya | Memenuhi |
-| Semgrep blocking finding | 0 sebelum deployment | 5 temuan blocking | Belum memenuhi |
-| Checklist keamanan | Minimal 18 dari 20 (90%) | Belum diverifikasi | Belum dinilai |
+| Total vulnerability image | Diminimalkan | 2.079, termasuk 34 UNKNOWN | Perlu perbaikan |
+| Secret nyata dalam repository | 0 | 4 temuan custom rule; perlu validasi apakah secret aktif | Perlu validasi |
+| Composer dependency advisory | 0 | Tidak ditemukan advisory pada audit sebelumnya | Memenuhi berdasarkan hasil audit sebelumnya |
+| Semgrep blocking finding | 0 sebelum deployment | 5 temuan: 3 WARNING dan 2 INFO | Perlu review dan triase |
+| Checklist keamanan | Minimal 18 dari 20 (90%) | 4 lulus, 7 gagal, 9 belum diperiksa | Belum memenuhi target sementara |
 | Port database terbuka ke publik | 0 | Belum diverifikasi | Belum dinilai |
 | MFA anggota repository | 100% | Belum diverifikasi | Belum dinilai |
 
 Catatan:
 - Hasil Trivy image menggunakan image `tb-app:24161562042-pinned`.
-- Trivy melaporkan 2.079 vulnerability: 5 CRITICAL, 202 HIGH, 758 MEDIUM, dan 1.080 LOW.
+- Total 2.079 terdiri dari 5 CRITICAL, 202 HIGH, 758 MEDIUM, 1.080 LOW, dan 34 UNKNOWN.
 - Angka hasil scan tidak otomatis berarti seluruh temuan exploitable pada aplikasi. Temuan perlu ditriase berdasarkan paket, exploitability, ketersediaan perbaikan, dan relevansi runtime.
-- Temuan secret custom Trivy mencakup kredensial latihan dan satu false positive yang dijelaskan pada bagian risiko yang diterima.
-- Status checklist, paparan port database, dan MFA perlu dikonfirmasi dengan bukti pemeriksaan aktual sebelum laporan final.
+- Secret scan menggunakan custom rules. Empat temuan mencakup pola kredensial latihan dan satu false positive; status kredensial aktif perlu divalidasi.
+- Semgrep menghasilkan 3 WARNING dan 2 INFO. Hasilnya perlu ditinjau satu per satu sebelum menyatakan semua temuan sebagai blocking.
+- Skor checklist sementara 20%, berdasarkan 4 butir lulus dari 20 butir; 9 butir belum diperiksa.
+- Status paparan port database dan MFA perlu dikonfirmasi dengan bukti pemeriksaan aktual sebelum laporan final.
 
 ## 6. Risiko yang Diterima
 
@@ -118,7 +132,7 @@ Mitigasi:
 | Prioritas | Temuan | Dampak | Effort | Rencana Perbaikan |
 |---|---|---|---|---|
 | P1 - Sangat Tinggi | 5 vulnerability CRITICAL pada image | Potensi risiko keamanan image | Sedang–Tinggi | Identifikasi paket terdampak, cek versi perbaikan, update dependency/base image, rebuild dan scan ulang |
-| P1 - Sangat Tinggi | 5 temuan blocking Semgrep | Potensi kelemahan kode atau konfigurasi | Sedang | Review satu per satu, perbaiki temuan valid, dokumentasikan false positive, jalankan scan ulang |
+| P1 - Sangat Tinggi | 5 temuan static analysis Semgrep | Potensi kelemahan kode atau konfigurasi | Sedang | Review satu per satu, perbaiki temuan valid, dokumentasikan false positive, jalankan scan ulang |
 | P1 - Sangat Tinggi | Kredensial latihan terdeteksi aturan custom Trivy | Risiko kredensial disalahgunakan bila aktif atau terpapar | Rendah–Sedang | Ganti dengan environment variable atau secret manager sebelum deployment; rotasi jika merupakan kredensial nyata |
 | P2 - Tinggi | 202 vulnerability HIGH pada image | Risiko keamanan komponen | Sedang | Triase berdasarkan paket, exploitability, dan fix tersedia; update komponen yang relevan |
 | P2 - Tinggi | 758 vulnerability MEDIUM pada image | Risiko menengah pada komponen | Sedang | Evaluasi relevansi runtime dan jadwalkan perbaikan sesuai risiko |
@@ -131,7 +145,7 @@ Mitigasi:
 | Tugas | Penanggung Jawab (Peran) | Bukti Penyelesaian |
 |---|---|---|
 | Triase dan perbaikan vulnerability image | Anggota yang menangani Docker/image security | Hasil Trivy setelah perbaikan dan daftar vulnerability tersisa |
-| Review 5 temuan Semgrep | Anggota yang menangani code security | Log scan ulang dan dokumentasi keputusan tiap temuan |
+| Review 5 temuan static analysis Semgrep | Anggota yang menangani code security | Log scan ulang dan dokumentasi keputusan tiap temuan |
 | Mengamankan kredensial latihan | Anggota yang menangani secret/configuration security | Konfigurasi tanpa kredensial sensitif dan hasil secret scan |
 | Verifikasi checklist, MFA, dan akses database | Anggota yang menangani audit/control security | Checklist dengan bukti dan screenshot pengaturan |
 | Validasi temuan Terraform simulasi | Anggota yang menangani cloud/IaC security | Hasil pemeriksaan konfigurasi aktual atau catatan batas simulasi |
@@ -167,3 +181,25 @@ Anggota yang hanya melakukan pemeriksaan sebaiknya menggunakan peran Viewer atau
 
 ReadOnlyAccess AWS dapat mencakup izin membaca objek dan isi bucket, bukan hanya melihat konfigurasi. Karena itu, hak akses harus diperiksa berdasarkan kebijakan yang benar-benar diberikan, bukan hanya nama perannya.
 EOF
+
+## 9. Validasi Keamanan dan Health Check CI Terbaru
+
+Pengujian CI terbaru menggunakan image dengan tag commit `96ff1f7`.
+
+| No | Pengujian | Hasil | Status |
+|---|---|---|---|
+| 1 | Docker Build | Image berhasil dibangun menggunakan PHP 8.4 Apache dengan base image digest yang dipin | LULUS |
+| 2 | Composer Audit | No security vulnerability advisories found | LULUS |
+| 3 | Trivy Vulnerability Scan | 0 vulnerabilities terdeteksi pada hasil scan | LULUS |
+| 4 | Trivy Secret Scan | 0 secrets terdeteksi pada target scan | LULUS |
+| 5 | Docker Compose | Container aplikasi dan database berhasil berjalan | LULUS |
+| 6 | Database Health Check | PostgreSQL berstatus Healthy | LULUS |
+| 7 | Application Health Check | Aplikasi berstatus Healthy | LULUS |
+| 8 | HTTP Health Endpoint | Endpoint `/health` mengembalikan `{"status":"ok","db":"ok"}` | LULUS |
+
+Catatan:
+- Hasil ini berasal dari log CI terbaru dan tidak menggantikan hasil scan historis pada image sebelumnya.
+- Hasil Trivy merupakan hasil scan pada image dan konfigurasi pemindaian yang digunakan dalam workflow CI.
+- Hasil health check membuktikan aplikasi dapat berjalan dan terhubung ke database pada lingkungan pengujian CI.
+- Skor checklist G.3 tetap menunggu verifikasi checklist secara terpisah.
+
