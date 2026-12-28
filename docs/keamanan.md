@@ -1,5 +1,3 @@
-
-cat > docs/keamanan.md <<'EOF'
 # Evaluasi Keamanan Cloud – Kelompok 5
 ## Modul P12 – 2026
 
@@ -202,4 +200,34 @@ Catatan:
 - Hasil Trivy merupakan hasil scan pada image dan konfigurasi pemindaian yang digunakan dalam workflow CI.
 - Hasil health check membuktikan aplikasi dapat berjalan dan terhubung ke database pada lingkungan pengujian CI.
 - Skor checklist G.3 tetap menunggu verifikasi checklist secara terpisah.
+
+## 10. Pembaruan Pemeriksaan Terraform Bucket P6
+
+Pemeriksaan ulang dilakukan terhadap konfigurasi Terraform bucket
+`bucket-p4-cloud-security-lab` setelah perbaikan konfigurasi keamanan.
+
+| Tingkat | Sebelum perbaikan | Setelah perbaikan |
+|---|---:|---:|
+| CRITICAL | 0 | 0 |
+| HIGH | 5 | 0 |
+| MEDIUM | 1 | 0 |
+| LOW | 1 | 1 |
+| UNKNOWN | 0 | 0 |
+| **Total** | **7** | **1** |
+
+Perbaikan yang dilakukan:
+- Mengaktifkan seluruh pengaturan S3 Public Access Block.
+- Menambahkan AWS KMS untuk enkripsi bucket.
+- Mengaktifkan rotasi kunci KMS.
+- Mengaktifkan S3 Versioning.
+
+Temuan tersisa:
+- AWS-0089 (LOW): S3 bucket belum mengaktifkan access logging.
+
+Catatan:
+- Hasil ini khusus untuk konfigurasi Terraform bucket P6 dan tidak menggantikan hasil pemeriksaan Terraform simulasi sebelumnya pada D.1.
+- Hasil Trivy menunjukkan 0 CRITICAL, 0 HIGH, 0 MEDIUM, dan 1 LOW.
+- Konfigurasi masih berupa perubahan file lokal dan belum diterapkan ke AWS.
+- Laporan JSON hasil pemindaian akhir disimpan sebagai
+  `trivy-config-report-final.json`.
 
