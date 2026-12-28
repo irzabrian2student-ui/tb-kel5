@@ -255,3 +255,42 @@ Rancangan ini merupakan arsitektur target. Integrasi Object Storage, konfigurasi
 **Rekomendasi:** PaaS diprioritaskan untuk dikaji lebih lanjut karena nilai matriksnya tertinggi dan pengelolaannya lebih sederhana. Serverless tetap menjadi alternatif pembanding apabila skalabilitas menjadi prioritas utama.
 
 Provider dan layanan akhir belum ditetapkan. Keputusan final perlu mempertimbangkan kompatibilitas aplikasi, hasil pengujian beban, keamanan, ketersediaan region, serta perhitungan biaya lengkap menggunakan kalkulator resmi provider.
+docker compose -f docker-compose.yml -f docker-compose.otel.yml exec app apache2ctl -V
+
+cat >> docs/keputusan.md <<'EOF'
+
+## 11. P12 D.3 — Evaluasi Custom Secret Scan Trivy
+
+### Hasil Pemindaian
+
+Pemindaian dilakukan menggunakan Trivy 0.76.0 dengan custom rule pada file `trivy-secret.yaml`.
+
+Hasil pemindaian menemukan 4 temuan dengan severity HIGH:
+
+| File | Baris | Rule | Evaluasi |
+|---|---:|---|---|
+| docker-compose.yml | 18 | password-di-berkas | Password training dalam konfigurasi |
+| docker-compose.yml | 9 | password-di-url-db | Password training dalam connection string |
+| k8s/app.yaml | 83 | password-di-url-db | Password training dalam connection string |
+| index.php | 9 | password-di-url-db | False positive, hanya contoh URL di komentar |
+
+### Keputusan Risiko
+
+1. Password training dalam docker-compose.yml diterima sementara untuk lingkungan lab lokal.
+2. Connection string training dalam docker-compose.yml diterima sementara untuk lingkungan lab.
+3. Connection string training dalam k8s/app.yaml diterima sementara untuk latihan Kubernetes.
+4. Temuan pada index.php dinyatakan sebagai false positive karena berupa komentar contoh, bukan kredensial aktif.
+
+### Mitigasi
+
+- Password training tidak boleh digunakan pada akun atau layanan produksi.
+- Jika password training pernah digunakan pada layanan nyata, kredensial harus segera dirotasi.
+- Lingkungan produksi harus menggunakan environment variable, secret manager, atau mekanisme pengelolaan secret yang sesuai.
+- Kredensial tidak boleh disimpan langsung dalam repository.
+- Penghapusan secret dari file saat ini tidak menghapusnya dari riwayat Git.
+
+### Kesimpulan
+
+Custom secret scan berhasil mendeteksi pola password dan connection string yang tidak seluruhnya terdeteksi oleh aturan bawaan Trivy. Hasil pemindaian tetap memerlukan pemeriksaan manual untuk membedakan kredensial aktif dan false positive.
+
+EOF
