@@ -1,3 +1,4 @@
+
 cat > docs/keamanan.md <<'EOF'
 # Evaluasi Keamanan Cloud – Kelompok 5
 ## Modul P12 – 2026
@@ -10,34 +11,45 @@ Alat yang digunakan:
 
 ## 1. Ringkasan
 
-Evaluasi keamanan dilakukan terhadap konfigurasi aplikasi, container image, dependency, dan secret dalam repository. Pemeriksaan menggunakan Trivy, Composer Audit, dan Semgrep. Hasil menunjukkan beberapa konfigurasi latihan perlu diperbaiki sebelum digunakan pada lingkungan produksi. Temuan telah dikelompokkan berdasarkan jenis risiko dan digunakan sebagai dasar penentuan prioritas perbaikan pada P13.
+Evaluasi keamanan dilakukan terhadap konfigurasi aplikasi, container image, dependency, secret dalam repository, dan konfigurasi Infrastructure as Code (IaC).
+
+Pemeriksaan menggunakan Trivy, Composer Audit, Semgrep, dan GitHub Security Log. Hasil menunjukkan adanya vulnerability pada container image, temuan static analysis, serta kredensial latihan yang terdeteksi oleh aturan custom secret scan.
+
+Temuan digunakan sebagai dasar penentuan risiko, mitigasi, dan prioritas perbaikan untuk Modul P13. Beberapa hasil berasal dari konfigurasi simulasi sehingga tidak dapat dianggap sebagai kondisi infrastruktur cloud produksi.
 
 ## 2. Temuan Gabungan (Tabel 7)
 
 | ID | Gejala | Bukti | Penyebab dan Dampak | Tingkat |
 |---|---|---|---|---|
 | T-01 | Header Apache/PHP menampilkan versi server | A.3 – curl -sI | Konfigurasi bawaan mengungkap informasi versi yang dapat membantu fingerprinting | Rendah |
-| T-02 | Image container memiliki potensi kerentanan paket | B.2 – Trivy image | Paket bawaan image dapat memiliki CVE; image perlu diperbarui dan dipindai berkala | Berdasarkan hasil scan |
-| T-03 | Password latihan terdeteksi pada konfigurasi | D.3 – Trivy custom secret scan, 4 HIGH | Kredensial latihan tersimpan dalam file; berisiko jika digunakan atau dipublikasikan pada produksi | Sedang, risiko diterima sementara |
+| T-02 | Container image memiliki vulnerability paket | B.2 – Trivy image | Paket OS dan dependency dapat memiliki CVE yang berisiko jika komponen terdampak digunakan | CRITICAL–LOW berdasarkan hasil scan |
+| T-03 | Kredensial latihan terdeteksi pada konfigurasi | D.3 – Trivy custom secret scan, 4 HIGH | Kredensial latihan tersimpan dalam file dan berisiko jika digunakan atau dipublikasikan pada produksi | Risiko diterima sementara untuk lab |
 | T-04 | Temuan static analysis pada source code | C.4 – Semgrep, 5 blocking findings | Pola kode yang perlu ditinjau dapat menimbulkan risiko keamanan atau kualitas | Perlu triase per temuan |
 | T-05 | Temuan Terraform dari konfigurasi simulasi | D.1 – Trivy config | Konfigurasi simulasi bucket dan database memiliki pengaturan yang berisiko | Simulasi, bukan infrastruktur aktual |
 
 Catatan:
 - Trivy D.3 menemukan 4 HIGH: 3 pola password/connection string latihan dan 1 false positive berupa URL contoh pada komentar index.php.
 - Hasil Terraform D.1 berasal dari konfigurasi simulasi, bukan aset Terraform asli kelompok.
-- Severity pada T-02 dan T-04 harus ditentukan dari hasil scan yang dilampirkan.
+- Hasil Trivy image menunjukkan 2.079 vulnerability pada image yang diperiksa.
+- Severity Semgrep dan secret scan tidak dijumlahkan ke tabel vulnerability image karena berasal dari alat dan kategori temuan yang berbeda.
 
 ## 3. Temuan per Tingkat (Tabel 8)
 
 | Sumber | CRITICAL | HIGH | MEDIUM | LOW |
 |---|---:|---:|---:|---:|
-| Trivy image | 0* | 0* | 0* | 0* |
+| Trivy image | 5 | 202 | 758 | 1.080 |
 | Trivy config D.1 simulasi | 0 | 7 | 4 | 2 |
 | Secret D.2–D.3 | Belum direkap | 4 | Belum direkap | Belum direkap |
 | Composer Audit | 0 advisory | 0 | 0 | 0 |
-| Semgrep C.4 | Belum direkap | Belum direkap | Belum direkap | Belum direkap |
+| Semgrep C.4 | Belum direkap | 5 blocking findings | Belum direkap | Belum direkap |
 
-*Gunakan angka image dari hasil scan yang benar-benar dilampirkan. Jika hasil Trivy image yang digunakan berbeda, perbarui tabel ini.
+Catatan:
+- Hasil Trivy image menggunakan image `tb-app:24161562042-pinned`.
+- Trivy image melaporkan total 2.079 vulnerability.
+- Hasil Terraform berasal dari konfigurasi simulasi.
+- Secret scan D.3 melaporkan 4 HIGH, terdiri dari pola kredensial latihan dan satu false positive.
+- Semgrep melaporkan 5 blocking findings. Temuan tersebut perlu ditinjau berdasarkan isi scan dan tidak otomatis setara dengan 5 vulnerability CRITICAL.
+- Composer Audit sebelumnya melaporkan tidak ada advisory.
 
 ## 4. Skor Kepatuhan (G.3)
 
@@ -57,7 +69,7 @@ Target minimal 90%, yaitu 18 dari 20 butir lulus.
 | Skor aktual | Menunggu verifikasi |
 | Butir gagal | Menunggu verifikasi |
 
-Skor final hanya ditetapkan setelah seluruh checklist Tabel 2 diperiksa menggunakan bukti yang tersedia.
+Skor final hanya ditetapkan setelah seluruh checklist diperiksa menggunakan bukti yang tersedia. Skor tidak ditentukan berdasarkan perkiraan.
 
 ## 5. Target vs Hasil Keamanan (Tabel 9)
 
@@ -78,8 +90,8 @@ Skor final hanya ditetapkan setelah seluruh checklist Tabel 2 diperiksa mengguna
 Catatan:
 - Hasil Trivy image menggunakan image `tb-app:24161562042-pinned`.
 - Trivy melaporkan 2.079 vulnerability: 5 CRITICAL, 202 HIGH, 758 MEDIUM, dan 1.080 LOW.
-- Temuan perlu ditriase berdasarkan paket, exploitability, ketersediaan perbaikan, dan relevansi runtime. Angka scan tidak otomatis berarti seluruh temuan merupakan risiko exploitable pada aplikasi.
-- Temuan secret custom Trivy mencakup kredensial latihan dan satu false positive yang telah dijelaskan pada bagian risiko yang diterima.
+- Angka hasil scan tidak otomatis berarti seluruh temuan exploitable pada aplikasi. Temuan perlu ditriase berdasarkan paket, exploitability, ketersediaan perbaikan, dan relevansi runtime.
+- Temuan secret custom Trivy mencakup kredensial latihan dan satu false positive yang dijelaskan pada bagian risiko yang diterima.
 - Status checklist, paparan port database, dan MFA perlu dikonfirmasi dengan bukti pemeriksaan aktual sebelum laporan final.
 
 ## 6. Risiko yang Diterima
@@ -96,6 +108,8 @@ Mitigasi:
 - Menggunakan environment variable atau secret manager untuk kredensial.
 - Melakukan rotasi jika kredensial latihan pernah dipakai pada layanan nyata.
 - Memindai repository dan image secara berkala.
+- Memeriksa kembali temuan secret sebelum deployment.
+- Menghindari penyimpanan kredensial produksi di repository.
 
 ## 7. Prioritas Perbaikan untuk P13 (Tabel 10–11)
 
@@ -122,24 +136,34 @@ Mitigasi:
 | Verifikasi checklist, MFA, dan akses database | Anggota yang menangani audit/control security | Checklist dengan bukti dan screenshot pengaturan |
 | Validasi temuan Terraform simulasi | Anggota yang menangani cloud/IaC security | Hasil pemeriksaan konfigurasi aktual atau catatan batas simulasi |
 
-Catatan: Penanggung jawab di atas ditulis berdasarkan peran, bukan nama anggota. Kelompok perlu menetapkan nama sesuai pembagian tugas P13. Prioritas dapat berubah setelah triase dan validasi exploitability.
+Catatan:
+- Penanggung jawab ditulis berdasarkan peran, bukan nama anggota. Kelompok perlu menetapkan nama sesuai pembagian tugas P13.
+- Prioritas dapat berubah setelah triase dan validasi exploitability.
+- Temuan CRITICAL dan HIGH perlu ditinjau sebelum deployment ke lingkungan nyata.
 
 ## 8. Jawaban Analisis G.7
 
 ### 1. Mengapa .dockerignore dan aturan bawaan Trivy bisa memberi rasa aman yang keliru? Apa bedanya daftar larangan dan daftar izin?
 
-.dockerignore membatasi file yang dimasukkan ke build context, tetapi tidak otomatis menghapus secret dari Git repository atau image yang sudah dibuat. Aturan bawaan Trivy mendeteksi pola secret yang dikenal, tetapi tidak menjamin semua jenis secret terdeteksi. Daftar larangan memblokir pola yang diketahui berbahaya, sedangkan daftar izin hanya menerima pola yang secara eksplisit dinyatakan aman. Keduanya perlu dipadukan dengan review manual dan pengelolaan secret yang benar.
+.dockerignore membatasi file yang dimasukkan ke build context, tetapi tidak otomatis menghapus secret dari Git repository atau image yang sudah dibuat. Aturan bawaan Trivy mendeteksi pola secret yang dikenal, tetapi tidak menjamin semua jenis secret terdeteksi.
+
+Daftar larangan memblokir pola yang diketahui berbahaya, sedangkan daftar izin hanya menerima pola yang secara eksplisit dinyatakan aman. Keduanya perlu dipadukan dengan review manual dan pengelolaan secret yang benar.
 
 ### 2. Mengapa pipeline memakai ignore-unfixed: true? Apa risikonya bila CRITICAL tanpa perbaikan dibiarkan, dan bagaimana kelompok memantaunya?
 
-ignore-unfixed digunakan agar scan dapat memprioritaskan kerentanan yang sudah tersedia perbaikannya. Namun, kerentanan CRITICAL tanpa patch tetap memiliki risiko dan tidak boleh dianggap aman. Kelompok perlu mencatat CVE, memantau rilis patch, memperbarui base image, menjalankan scan berkala, dan membatasi eksposur layanan sampai risiko dapat dikurangi.
+ignore-unfixed digunakan agar scan dapat memprioritaskan kerentanan yang sudah tersedia perbaikannya. Namun, kerentanan CRITICAL tanpa patch tetap memiliki risiko dan tidak boleh dianggap aman.
+
+Kelompok perlu mencatat CVE, memantau rilis patch, memperbarui base image, menjalankan scan berkala, dan membatasi eksposur layanan sampai risiko dapat dikurangi.
 
 ### 3. Digest membuat base image tidak berubah; Dependabot mengusulkan perubahan. Mengapa keduanya perlu dipasang bersama?
 
-Digest memastikan build menggunakan image yang sama dan dapat direproduksi. Namun, digest yang terkunci dapat menjadi usang dan tetap membawa kerentanan. Dependabot mengusulkan pembaruan digest atau dependency agar perubahan dapat ditinjau dan diuji melalui CI. Keduanya diperlukan untuk menjaga konsistensi sekaligus pembaruan keamanan.
+Digest memastikan build menggunakan image yang sama dan dapat direproduksi. Namun, digest yang terkunci dapat menjadi usang dan tetap membawa kerentanan.
+
+Dependabot mengusulkan pembaruan digest atau dependency agar perubahan dapat ditinjau dan diuji melalui CI. Keduanya diperlukan untuk menjaga konsistensi sekaligus pembaruan keamanan.
 
 ### 4. Anggota yang hanya memeriksa konfigurasi Render/Neon sebaiknya diberi peran apa? Mengapa ReadOnlyAccess AWS tetap bisa membaca isi bucket?
 
-Anggota yang hanya melakukan pemeriksaan sebaiknya menggunakan peran Viewer atau Reader sesuai provider dan kebutuhan tugas, dengan hak akses minimum. ReadOnlyAccess AWS dapat mencakup izin membaca objek dan isi bucket, bukan hanya melihat konfigurasi. Karena itu, hak akses harus diperiksa berdasarkan kebijakan yang benar-benar diberikan, bukan hanya nama perannya.
+Anggota yang hanya melakukan pemeriksaan sebaiknya menggunakan peran Viewer atau Reader sesuai provider dan kebutuhan tugas, dengan hak akses minimum.
 
+ReadOnlyAccess AWS dapat mencakup izin membaca objek dan isi bucket, bukan hanya melihat konfigurasi. Karena itu, hak akses harus diperiksa berdasarkan kebijakan yang benar-benar diberikan, bukan hanya nama perannya.
 EOF
